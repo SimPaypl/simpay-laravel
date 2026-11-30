@@ -95,6 +95,16 @@ class PaymentTest extends TestCase
         $this->assertFalse(SimPay::payment()->ipnSignatureValid(Request::create('/', 'POST', $payload)));
     }
 
+    public function test_ipn_signature_ignores_query_parameters_of_the_ipn_url(): void
+    {
+        // ipn POSTs the notification as JSON to the URL set in the panel, which may carry its own query.
+        $payload = ['id' => 'tx-1', 'amount' => ['value' => '12.50', 'currency' => 'PLN'], 'status' => 'transaction_paid'];
+        $payload['signature'] = hash('sha256', 'tx-1|12.50|PLN|transaction_paid|ipn-secret');
+        $request = Request::create('/ipn?token=abc', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($payload));
+
+        $this->assertTrue(SimPay::payment()->ipnSignatureValid($request));
+    }
+
     public function test_blik_aliases_sends_filters_and_parses_pagination(): void
     {
         Http::fake(['*' => Http::response([

@@ -91,4 +91,14 @@ class DirectBillingTest extends TestCase
         $this->assertTrue(SimPay::directBilling()->ipnSignatureValid(Request::create('/', 'POST', $payload + ['signature' => $valid])));
         $this->assertFalse(SimPay::directBilling()->ipnSignatureValid(Request::create('/', 'POST', $payload + ['signature' => $signedWithPaymentHash])));
     }
+
+    public function test_ipn_signature_ignores_query_parameters_of_the_ipn_url(): void
+    {
+        config()->set('simpay.direct_billing.hash', 'db-secret');
+        $payload = ['id' => 'db-1', 'status' => 'transaction_db_payed', 'values' => ['net' => '10.00', 'gross' => '12.30']];
+        $payload['signature'] = hash('sha256', 'db-1|transaction_db_payed|10.00|12.30|db-secret');
+        $request = Request::create('/ipn?token=abc', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], json_encode($payload));
+
+        $this->assertTrue(SimPay::directBilling()->ipnSignatureValid($request));
+    }
 }

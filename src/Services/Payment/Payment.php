@@ -32,16 +32,25 @@ final class Payment extends Service
 
     public function ipnSignatureValid(Request $request): bool
     {
-        if (empty($request->input('signature'))) {
-            return false;
+        // Sign only the body SimPay sent. $request->all() also contains query parameters
+        // from the IPN URL (e.g. ?token=), which SimPay does not sign.
+        $fields = json_decode($request->getContent(), true);
+        if (!is_array($fields)) {
+            $fields = $request->request->all();
         }
 
-        $data = ArrayHelper::flatten($request->except('signature'));
+        $provided = $fields['signature'] ?? null;
+        if (!is_string($provided) || '' === $provided) {
+            return false;
+        }
+        unset($fields['signature']);
+
+        $data = ArrayHelper::flatten($fields);
         $data[] = config('simpay.payment.hash');
 
         $signature = hash('sha256', implode('|', $data));
 
-        return hash_equals($signature, $request->input('signature'));
+        return hash_equals($signature, $provided);
     }
 
     /**
